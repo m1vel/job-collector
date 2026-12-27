@@ -1,36 +1,49 @@
 # job-collector
-A small Python CLI that collects public job postings from [Arbeitnow](https://www.arbeitnow.com/api/job-board-api) and [Sentry's Ashby job board](https://jobs.ashbyhq.com/sentry). It converts both API responses to the same format, removes duplicate URLs, and writes the result to `jobs.all.json`.
 
-This is a learning project and a work in progress.
+A small Python CLI that collects public job postings from [Arbeitnow](https://www.arbeitnow.com/api/job-board-api) and [Sentry's Ashby job board](https://jobs.ashbyhq.com/sentry). It normalizes the responses, removes duplicate URLs, and stores the jobs in a local SQLite database. This is a learning project and a work in progress.
 
 ## Requirements
 
 - Python 3.10 or newer
 - Internet connection
 
-The script uses only Python's standard library. No packages or API keys are needed.
+The project uses only Python's standard library. No packages or API keys are needed.
 
 ## Run
 
 From this directory:
 
 ```bash
-python collect_jobs.py
+python main.py
 ```
 
-The script prints the number of jobs from each source and the number left after deduplication. It writes `jobs.all.json` next to the script. If either source fails or returns no jobs, the existing output file is left unchanged.
+The command creates `jobs.db` in the project directory if it does not exist. On a successful run, it prints the number of jobs returned by each source and the total after URL deduplication. Repeated runs update `last_seen` for existing URLs and add new URLs; `first_seen` is retained. If either source fails or returns no jobs, the run does not save the fetched jobs.
 
-Each saved job has these fields:
+The database contains a `jobs` table with these columns:
 
-```json
-{
-  "title": "Example title",
-  "company_name": "Example company",
-  "location": "Example city",
-  "remote": false,
-  "url": "https://example.com/job",
-  "source": "arbeitnow"
-}
+| Column | Meaning |
+| --- | --- |
+| `id` | Local row ID |
+| `title` | Job title |
+| `company_name` | Employer |
+| `location` | Location supplied by the source |
+| `remote` | Remote flag stored as text (`True` or `False`) |
+| `url` | Unique link to the posting |
+| `source` | `arbeitnow` or `ashbyhq` |
+| `first_seen` | Time first inserted into the database |
+| `last_seen` | Time last encountered by the collector |
+
+Times are stored in the computer's local time, to the nearest second.
+
+## Project structure
+
+```text
+main.py          Entry point and collection workflow
+collect_jobs.py  API requests, normalization, and URL deduplication
+storage.py       SQLite table creation and saving jobs
+helper.py        Timestamp helper
+README.md        Project documentation
+LICENSE          License
 ```
 
 ## Data limits
@@ -39,6 +52,5 @@ Sentry's Ashby board is one company's career page, not a second job aggregator. 
 
 ## Next steps
 
-- Store postings in a database and track changes between runs.
+- Add a command to search and filter saved jobs.
 - Add more public job boards.
-- Provide search and filtering through an API.
